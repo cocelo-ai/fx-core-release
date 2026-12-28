@@ -1,4 +1,4 @@
-# F20 RobStride Core 0.2.0-6
+# F20 RobStride Core 0.2.0-7
 
 Ubuntu 22.04 ARM64 · ROS 2 Humble · ROC-RK3588-RT
 
@@ -12,9 +12,11 @@ Ubuntu 22.04 ARM64 · ROS 2 Humble · ROC-RK3588-RT
 
 ## R14 기립과 눕기
 
-기존 0.2.0-5의 정책과 설정을 유지하고 F20 RobStride R14의 기립·눕기 제어기를 변경했습니다. READY에서 앞바퀴가 뒤쪽 힙을 향해 접힌 경우 해당 다리를 먼저 정렬합니다. STAND는 시작 시 기울기에 따라 5~8초 동안 상승하고, 위치와 속도가 5틱 연속 안정되면 Flat에 진입합니다. 평지에서 첫 Flat 진입까지 CoSim은 약 8초, 가상 MCU를 사용한 Native Core는 약 10초 걸렸습니다.
+0.2.0-7은 F20 RobStride R14의 기립·하강 중 차체가 앞뒤로 밀리는 거리를 줄입니다. 다리 움직임에 맞춰 바퀴 속도를 보정하고, 경사에 따라 앞바퀴 정렬 시점과 뒷무릎 지지를 조절합니다. 0.2.0-6의 모터 보호 한계, 제어 제한 시간, YAML, ONNX와 Jetson 인코더는 유지했습니다.
 
-**실기체 검증 전입니다.** 다리가 펼쳐질 때 외폭은 시뮬레이션에서 약 1.21 m였고, 기립 도중 경사에서 차체가 최대 약 0.96 m 이동했습니다. 충분한 공간을 확보하고 앞바퀴와 뒤쪽 힙, 배선 간섭을 확인하세요. 관절 한계를 벗어난 자세에서는 INIT에서 Wake가 차단됩니다. 기체를 지지하고 구동 출력을 차단한 후 자세와 영점을 점검하세요.
+평지 기본 자세의 CoSim 시험에서 각 동작 시작점 기준 최대 수평 이동량은 첫 기립 26.9 → 3.2 cm, 눕기 20.2 → 3.5 cm, 재기립 26.8 → 3.0 cm였습니다. 첫 Flat 진입 시간은 8.12초에서 8.88초로 늘었습니다.
+
+**실기체 검증 전입니다.** 경사에서는 Flat 진입 후 속도 명령이 0이어도 기체가 밀릴 수 있습니다. 기체를 지지하고 다리가 펼쳐질 공간과 앞바퀴·뒤쪽 힙·배선 사이의 간격을 확인하세요. 관절 한계로 Wake가 차단되면 구동 출력을 차단하고 자세와 영점을 점검하세요.
 
 ## 명령과 Depth 설정
 
@@ -38,7 +40,7 @@ Rough 진입 시 캐시된 프레임은 무시합니다. 새 프레임이 180 ms
 **RobStride 전용입니다.** Encos 패키지와 서비스 및 경로를 공유하므로 동시에 설치할 수 없습니다. 구동 출력을 차단하고 기체를 지지한 상태에서 작업합니다. 현재 설정과 보정값을 백업하세요. 설치 시 `/etc/f20_core`의 패키지 소유 YAML과 ONNX가 교체됩니다.
 
 ```bash
-git clone --branch f20-core_0.2.0-6_arm64 --single-branch https://github.com/cocelo-ai/fx-core-release.git
+git clone --branch f20-core_0.2.0-7_arm64 --single-branch https://github.com/cocelo-ai/fx-core-release.git
 cd fx-core-release
 sha256sum -c SHA256SUMS
 ```
@@ -47,7 +49,7 @@ sha256sum -c SHA256SUMS
 
 ```bash
 if systemctl is-active --quiet f20_core; then sudo systemctl stop f20_core; fi
-sudo env CORE_START_ON_INSTALL=0 apt install ./f20-core_0.2.0-6_arm64.deb
+sudo env CORE_START_ON_INSTALL=0 apt install ./f20-core_0.2.0-7_arm64.deb
 f20_core-version --field package_version
 (cd /etc/f20_core && sha256sum -c -) < CORE-CONFIG.sha256
 ```
@@ -56,18 +58,17 @@ MCU 배선, 모터 순서와 방향, 영점, 게인 및 명령 소스를 확인�
 
 ## 검증 범위
 
-- Ubuntu 22.04 ARM64 에뮬레이션에서 오프라인 신규 설치와 0.2.0-5 업그레이드를 검증했습니다. 설치용과 초기화용 YAML 및 ONNX는 이전 버전과 동일합니다.
-- ARM64 빌드의 제어기 오브젝트로 기립·눕기, Flat·Custom 1~3, Rough 256틱 추론, 모드 전환, 지연 및 비정상 패킷의 FREEZE 처리를 확인했습니다.
-- CoSim 및 가상 MCU 시험에서 기립, Flat 진입, 전진·정지 명령, 눕기, 무토크 IDLE 12초, 재기립을 305건 확인했습니다.
-- 별도 시작 자세 32종은 즉시 Wake 시 모두 통과했습니다. 무토크로 12초 둔 뒤에는 29종이 성공했고 3종은 관절 한계로 차단됐습니다. 통과한 자세 중에도 충돌 모델에서 최대 0.33 mm 겹침이 관찰됐습니다. 모든 자세에서 자동 복구되지는 않습니다.
-- 실제 모터 구동과 실시간 보행은 검증하지 않았습니다.
+- Ubuntu 22.04 ARM64 에뮬레이션에서 오프라인 신규 설치와 0.2.0-6 업그레이드를 검증했습니다. 설치한 모델과 초기화용 설정의 체크섬을 대조했습니다.
+- ARM64 빌드의 제어기 오브젝트로 CoSim 기록 14건을 재생해 자세 제어 28,902틱의 출력과 전환 시점을 비교했습니다. Flat·Custom 1~3과 Rough 256틱 추론, 모드 전환, 지연·비정상 패킷의 FREEZE 처리도 확인했습니다.
+- CoSim 533건 중 530건이 기립, Flat, 눕기, 무토크 IDLE 12초, 재기립을 완료했습니다. 3건은 초기 자세가 관절 보호 한계를 벗어나 차단됐습니다. 별도로 가상 MCU를 연결한 Native Core에서 세 가지 초기 자세를 확인했습니다.
+- 추가 경사 시험은 기본 접힘 자세에서 8방향과 하중·마찰 조합 3종으로 진행했습니다. 5.5°에서 24건 모두 완주했고, 5.75°에서는 하중 7.5 kg을 추가한 대각선 내리막 2건에서 기립이 중단됐습니다. 실기체의 운용 한계는 별도 검증이 필요합니다.
 
 ## 빌드 소스
 
 - [f-core · main](https://github.com/cocelo-ai/f-core/commit/b1ba74dd85e83d92e3407e0b03e35032bea98eec)
-- [f-robot · f20-dev](https://github.com/cocelo-ai/f-robot/commit/2a7a731109ddfa7a832cb8fb066e35e4cbe268ba)
+- [f-robot · f20-dev](https://github.com/cocelo-ai/f-robot/commit/ac2b0561daf31033ed9113512f5359a98a2df334)
 - [f-deb · f20-dev](https://github.com/cocelo-ai/f-deb/commit/b35531297a7d9b58b66f4f514d68fa4033389838)
 
-패키지 빌드 시 `REVISION=6`을 사용했습니다.
+패키지 빌드 시 `REVISION=7`을 사용했습니다.
 
-DEB SHA-256 `1a502d875a07ab576b83fddb6a94818f207b374ee4db01d3afca099e1bdd841a`
+DEB SHA-256 `a64f0b8cf7bf28b7a0da727c95b56fb5a13b6437f86ab9c0d836831916e2cb93`
